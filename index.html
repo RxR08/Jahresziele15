@@ -1,0 +1,420 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
+<title>Jahres-Ziel-Tracker</title>
+
+<style>
+/* =========================
+   GRUNDSTIL / DARK MODE
+   ========================= */
+:root{
+  --bg:#0f1115;
+  --text:#eaeaea;
+  --soll:#c0392b;
+  --ist:#27ae60;
+  --grid:#333;
+  --card:#1a1d24;
+}
+
+*{box-sizing:border-box;font-family:-apple-system,BlinkMacSystemFont,system-ui;}
+body{
+  margin:0;
+  background:var(--bg);
+  color:var(--text);
+  overflow:hidden;
+}
+
+/* =========================
+   LAYOUT
+   ========================= */
+#app{
+  height:100vh;
+  display:flex;
+  flex-direction:column;
+}
+
+/* Header – obere 10% ohne Eingaben */
+header{
+  height:10vh;
+  min-height:60px;
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  padding:0 16px;
+}
+
+header h1{
+  font-size:20px;
+  margin:0;
+}
+
+header button{
+  background:none;
+  border:0;
+  color:var(--text);
+  font-size:18px;
+}
+
+/* Kategorie Buttons */
+#categories{
+  display:flex;
+  overflow-x:auto;
+  gap:10px;
+  padding:8px 16px;
+}
+
+.cat-btn{
+  flex:0 0 auto;
+  padding:10px 14px;
+  border-radius:14px;
+  border:0;
+  color:#fff;
+  background:linear-gradient(135deg,#4b6cb7,#182848);
+  font-size:14px;
+}
+
+.cat-btn.active{
+  outline:2px solid #fff;
+}
+
+/* Info Boxen */
+#info{
+  display:grid;
+  grid-template-columns:repeat(3,1fr);
+  gap:8px;
+  padding:8px 16px;
+}
+
+.info-box{
+  background:var(--card);
+  border-radius:12px;
+  padding:8px;
+  font-size:12px;
+  text-align:center;
+}
+
+/* Diagrammbereich */
+#chart-area{
+  flex:1;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+}
+
+canvas{
+  width:90vw;
+  max-width:360px;
+  aspect-ratio:1/1;
+}
+
+/* Eingabebereich – nicht in unteren 10% */
+#input-area{
+  height:20vh;
+  min-height:120px;
+  padding:12px 16px;
+  display:flex;
+  gap:8px;
+}
+
+#input-area input{
+  flex:1;
+  font-size:20px;
+  padding:12px;
+  border-radius:12px;
+  border:0;
+  background:#222;
+  color:var(--text);
+}
+
+#input-area button{
+  width:80px;
+  border-radius:12px;
+  border:0;
+  font-size:18px;
+  background:var(--ist);
+  color:#fff;
+}
+
+/* =========================
+   MODAL
+   ========================= */
+#settings{
+  position:fixed;
+  inset:0;
+  background:#000a;
+  display:none;
+  align-items:center;
+  justify-content:center;
+}
+
+#settings .panel{
+  width:90%;
+  max-height:90%;
+  overflow-y:auto;
+  background:var(--card);
+  border-radius:16px;
+  padding:16px;
+}
+
+.section{margin-bottom:20px;}
+.section h3{margin:8px 0;}
+
+.section input{
+  width:100%;
+  margin-bottom:8px;
+  padding:8px;
+  border-radius:8px;
+  border:0;
+}
+
+.section button{
+  padding:8px 12px;
+  border-radius:8px;
+  border:0;
+}
+
+.cat-row{
+  display:flex;
+  justify-content:space-between;
+  margin-bottom:6px;
+}
+</style>
+</head>
+
+<body>
+<div id="app">
+
+<header>
+  <h1>Jahres-Ziel-Tracker</h1>
+  <button onclick="openSettings()">⚙︎</button>
+</header>
+
+<div id="categories"></div>
+
+<div id="info">
+  <div class="info-box" id="istBox"></div>
+  <div class="info-box" id="sollBox"></div>
+  <div class="info-box" id="diffBox"></div>
+</div>
+
+<div id="chart-area">
+  <canvas id="chart" width="400" height="400"></canvas>
+</div>
+
+<div id="input-area">
+  <input id="valueInput" type="number" step="any" placeholder="± Tageswert" />
+  <button onclick="addValue()">OK</button>
+</div>
+
+</div>
+
+<!-- =========================
+     EINSTELLUNGEN MODAL
+     ========================= -->
+<div id="settings">
+  <div class="panel">
+
+    <div class="section">
+      <h3>Kategorie anlegen</h3>
+      <input id="newName" placeholder="Name">
+      <input id="newGoal" type="number" placeholder="Jahresziel">
+      <button onclick="addCategory()">+</button>
+    </div>
+
+    <div class="section">
+      <h3>Kategorien verwalten</h3>
+      <div id="catList"></div>
+    </div>
+
+    <div class="section">
+      <h3>Farbschema</h3>
+      <input type="color" onchange="setColor('--bg',this.value)">
+      <input type="color" onchange="setColor('--text',this.value)">
+      <input type="color" onchange="setColor('--soll',this.value)">
+      <input type="color" onchange="setColor('--ist',this.value)">
+      <input type="color" onchange="setColor('--grid',this.value)">
+    </div>
+
+    <div class="section">
+      <h3>Zeitraum</h3>
+      <input type="date" id="startDate">
+      <input type="date" id="endDate">
+    </div>
+
+    <button onclick="closeSettings()">Schließen</button>
+  </div>
+</div>
+
+<script>
+/* =========================
+   DATENSTRUKTUR
+   ========================= */
+let categories = JSON.parse(localStorage.getItem('cats')) || [];
+let active = 0;
+
+/* =========================
+   HILFSFUNKTIONEN
+   ========================= */
+function save(){
+  localStorage.setItem('cats',JSON.stringify(categories));
+}
+
+function daysBetween(a,b){
+  return Math.floor((b-a)/86400000)+1;
+}
+
+/* =========================
+   KATEGORIEN
+   ========================= */
+function addCategory(){
+  categories.push({
+    name:newName.value,
+    goal:+newGoal.value,
+    values:[],
+    start:new Date(new Date().getFullYear(),0,1),
+    end:new Date(new Date().getFullYear(),11,31)
+  });
+  save(); render();
+}
+
+function deleteCat(i){
+  categories.splice(i,1);
+  active=0;
+  save(); render();
+}
+
+/* =========================
+   RENDERING
+   ========================= */
+function render(){
+  renderCategories();
+  renderInfo();
+  drawChart();
+  renderCatList();
+}
+
+function renderCategories(){
+  categoriesDiv.innerHTML='';
+  categories.forEach((c,i)=>{
+    let b=document.createElement('button');
+    b.className='cat-btn'+(i===active?' active':'');
+    b.textContent=c.name;
+    b.onclick=()=>{active=i;render();}
+    categoriesDiv.appendChild(b);
+  });
+}
+
+function renderInfo(){
+  if(!categories[active]) return;
+  let c=categories[active];
+  let ist=c.values.reduce((a,b)=>a+b,0);
+  let today=new Date();
+  let totalDays=daysBetween(c.start,c.end);
+  let passed=daysBetween(c.start,today);
+  let soll=c.goal/totalDays*passed;
+  let diff=ist-soll;
+  let rest=c.goal-ist;
+  let daysLeft=totalDays-passed;
+  let norm=daysLeft>0?rest/daysLeft:0;
+
+  istBox.textContent='Ist: '+ist.toFixed(2);
+  sollBox.textContent='Soll: '+soll.toFixed(2);
+  diffBox.innerHTML=
+    '<div style="color:'+(diff>=0?'var(--ist)':'var(--soll)')+'">'+
+    diff.toFixed(2)+'</div>'+
+    '<div>Ø '+norm.toFixed(2)+'/Tag</div>';
+}
+
+/* =========================
+   DIAGRAMM
+   ========================= */
+function drawChart(){
+  let ctx=chart.getContext('2d');
+  ctx.clearRect(0,0,400,400);
+  if(!categories[active]) return;
+  let c=categories[active];
+
+  let center=200,r=150;
+  let days=365;
+  let ist=c.values.reduce((a,b)=>a+b,0);
+
+  /* Hilfslinien */
+  ctx.strokeStyle=getComputedStyle(document.documentElement).getPropertyValue('--grid');
+  for(let i=0;i<360;i+=5){
+    ctx.beginPath();
+    ctx.moveTo(center,center);
+    ctx.lineTo(
+      center+Math.cos(i*Math.PI/180)*r,
+      center+Math.sin(i*Math.PI/180)*r
+    );
+    ctx.stroke();
+  }
+
+  /* Soll */
+  let sollAngle=(Math.min(ist,c.goal)/c.goal)*360;
+  ctx.strokeStyle='var(--soll)';
+  ctx.lineWidth=40;
+  ctx.beginPath();
+  ctx.arc(center,center,90,-Math.PI/2,sollAngle*Math.PI/180-Math.PI/2);
+  ctx.stroke();
+
+  /* Ist */
+  ctx.strokeStyle='var(--ist)';
+  ctx.lineWidth=20;
+  ctx.beginPath();
+  ctx.arc(center,center,120,-Math.PI/2,sollAngle*Math.PI/180-Math.PI/2);
+  ctx.stroke();
+
+  /* Text */
+  ctx.fillStyle='var(--text)';
+  ctx.textAlign='center';
+  ctx.font='16px system-ui';
+  ctx.fillText(c.name,200,190);
+  ctx.fillText(ist.toFixed(1)+' / '+c.goal,200,215);
+}
+
+/* =========================
+   EINGABE
+   ========================= */
+function addValue(){
+  let v=+valueInput.value;
+  if(!categories[active]) return;
+  categories[active].values.push(v);
+  valueInput.value='';
+  save(); render();
+}
+
+/* =========================
+   EINSTELLUNGEN
+   ========================= */
+function openSettings(){settings.style.display='flex';}
+function closeSettings(){settings.style.display='none';}
+
+function renderCatList(){
+  catList.innerHTML='';
+  categories.forEach((c,i)=>{
+    let r=document.createElement('div');
+    r.className='cat-row';
+    r.innerHTML='<span>'+c.name+'</span>';
+    let d=document.createElement('button');
+    d.textContent='✕';
+    d.onclick=()=>deleteCat(i);
+    r.appendChild(d);
+    catList.appendChild(r);
+  });
+}
+
+function setColor(v,val){
+  document.documentElement.style.setProperty(v,val);
+}
+
+/* =========================
+   INIT
+   ========================= */
+const categoriesDiv=document.getElementById('categories');
+render();
+</script>
+</body>
+</html>
